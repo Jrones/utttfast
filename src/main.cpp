@@ -9,7 +9,7 @@ int main() {
         game.show_board();
 
         if (game.turn == O) {
-            random_move(game);
+            best_random_move(game);
             continue;
         }
 

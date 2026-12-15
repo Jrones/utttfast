@@ -125,6 +125,15 @@ struct Board {
         return true;
     }
 
+    int8_t state() {
+        if (!ended()) return 0;
+        
+        if (is_win(game[0][9])) return -1;
+        if (is_win(game[1][9])) return 1;
+
+        return 0;
+    }
+
     bool won_big_game() {
         return is_win(game[turn^1][9]);
     }
