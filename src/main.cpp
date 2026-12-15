@@ -1,32 +1,32 @@
 #include <iostream>
 #include <print>
 #include "uttt.hpp"
+#include "bot.hpp"
 
 int main() {
     Board game;
-    while (true) {
+    while (!game.ended()) {
         game.show_board();
 
-        int n;
-        std::print("{} pick {} 1-9: ",
-            game.turn == X ? 'X' : 'O',
-            game.subgame == 9 ? "subgame" : "cell");
-        if (!(std::cin >> n)) break;
-
-        if (!game.press(n - 1)) {
-            std::println("nope");
+        if (game.turn == O) {
+            random_move(game);
             continue;
         }
 
-        if (game.won_big_game()) {
-            game.show_board();
-            std::print("{} won the game.", game.turn == (X^1) ? 'X' : 'O');
-            break;
-        }
-        if (game.draw_big_game()) {
-            game.show_board();
-            std::println("Draw.");
-            break;
-        }
+        
+        int n;
+        std::print("X pick {} 1-9: ", game.subgame == 9 ? "subgame" : "cell");
+        if (!(std::cin >> n)) return 0;
+
+        if (!game.press(n - 1)) std::println("nope");
     }
+
+    game.show_board();
+    if (game.won_big_game()) {
+        std::println("{} won the game.", game.turn == O ? 'X' : 'O');
+    } else {
+        std::println("Draw.");
+    }
+
+
 }

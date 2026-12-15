@@ -135,6 +135,10 @@ struct Board {
         return true;
     }
 
+    bool ended() {
+        return won_big_game() || draw_big_game();
+    }
+
     Moves legal_moves() {
         Moves moves;
 

@@ -3,9 +3,11 @@
 #include <random>
 #include "uttt.hpp"
 
-inline int random_playout(Board board, std::mt19937& rng) {
-    while (true) {
-        Moves moves = board.legal_moves();
-        // your turn
-    }
+std::mt19937 rng(std::random_device{}());
+
+inline void random_move(Board &board) {
+    Moves moves = board.legal_moves();
+    int move = moves.list[rng() % moves.count];
+    board.play(move / 9, move % 9);
+
 }
