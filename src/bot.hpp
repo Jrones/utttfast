@@ -2,25 +2,35 @@
 
 #include <random>
 #include "uttt.hpp"
-
-std::mt19937 rng(std::random_device{}());
+#include "rng.hpp"
 
 inline void random_move(Board &board) {
+    if (board.subgame != 9) {
+        int s = board.subgame;
+        uint16_t cells = board.empty_cells(s);
+
+        int skip = rng.below(std::popcount(cells));
+        while (skip--) cells &= cells - 1;
+
+        board.play(s, std::countr_zero(cells));
+        return;
+    }
+
     Moves moves = board.legal_moves();
-    int move = moves.list[rng() % moves.count];
+    int move = moves.list[rng.below(moves.count)];
     board.play(move / 9, move % 9);
 }
 
-const int max_sim_moves = 1000000;
 
 int8_t playout_random(Board game, int8_t me = 1) {
     while (!game.ended()) {
         random_move(game);
     }
-
+    
     return game.state() * me;
 }
 
+const int max_sim_moves = 1000000;
 void best_random_move(Board &master_game) {
     Moves moves = master_game.legal_moves();
 

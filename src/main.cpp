@@ -12,7 +12,6 @@ int main() {
             best_random_move(game);
             continue;
         }
-
         
         int n;
         std::print("X pick {} 1-9: ", game.subgame == 9 ? "subgame" : "cell");

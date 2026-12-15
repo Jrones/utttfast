@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <string>
+#include <bit>
 
 struct Moves {
     uint8_t list[81];
@@ -11,6 +12,13 @@ struct Moves {
 
     void add(int s, int cell) {
         list[count++] = s * 9 + cell;
+    }
+
+    void add_mask(int s, uint16_t cells) {
+        while (cells) {
+            add(s, std::countr_zero(cells));
+            cells &= cells - 1;
+        }
     }
 };
 
@@ -126,11 +134,8 @@ struct Board {
     }
 
     int8_t state() {
-        if (!ended()) return 0;
-        
         if (is_win(game[0][9])) return -1;
         if (is_win(game[1][9])) return 1;
-
         return 0;
     }
 
@@ -148,13 +153,19 @@ struct Board {
         return won_big_game() || draw_big_game();
     }
 
+    uint16_t empty_cells(int s) {
+        return ~(game[X][s] | game[O][s]) & 0b111111111;
+    }
+
     Moves legal_moves() {
         Moves moves;
 
+        if (subgame != 9) {
+            moves.add_mask(subgame, empty_cells(subgame));
+            return moves;
+        }
         for (int s = 0; s < 9; s++) {
-            for (int c = 0; c < 9; c++) {
-                if (is_legal(s, c)) moves.add(s, c);
-            }
+            if (!is_closed(s)) moves.add_mask(s, empty_cells(s));
         }
 
         return moves;
