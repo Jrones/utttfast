@@ -15,7 +15,7 @@ struct Node {
     uint8_t move = 0;
 };
 
-struct Mcts {
+struct alignas(64) Mcts {
     Rng rng;
     std::vector<Node> tree;
     double curiosity = 1.4;
@@ -65,6 +65,18 @@ struct Mcts {
     }
 
     int best_move(Board board, int sims = 100000) {
+        search(board, sims);
+
+        int best = tree[0].first_child;
+        for (int i = 0; i < tree[0].child_count; i++) {
+            int index = tree[0].first_child + i;
+            if (tree[index].visits > tree[best].visits) best = index;
+        }
+
+        return tree[best].move;
+    }
+
+    void search(Board board, int sims) {
         tree.clear();
         tree.push_back(Node{});
 
@@ -89,18 +101,13 @@ struct Mcts {
             int8_t mover = copy.turn == O ? 1 : -1;
             backprop(node, result, mover);
         }
-
-        int best = tree[0].first_child;
-        for (int i = 0; i < tree[0].child_count; i++) {
-            int index = tree[0].first_child + i;
-            if (tree[index].visits > tree[best].visits) best = index;
-        }
-
-        return tree[best].move;
     }
 
     void play_best_move(Board &game, int sims = 100000) {
         int move = best_move(game, sims);
         game.play(move / 9, move % 9);
     }
+    
 };
+
+
