@@ -120,7 +120,7 @@ struct alignas(64) Mcts {
             Node &child = tree[index];
             if (child.proven == -1) continue;
             if (child.visits == 0) return index;
-            double value = double(child.score) / child.visits + curiosity * std::sqrt(std::log(tree[node].visits) / child.visits);;
+            double value = double(child.score) / child.visits + curiosity * std::sqrt(std::log(tree[node].visits) / child.visits);
             if (value > best_value) {
                 best_value = value;
                 best = index;

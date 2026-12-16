@@ -16,13 +16,13 @@ int main() {
         game.show_board();
 
         if (game.turn == X) {
-            mcts2.play_best_move(game, 1000000);
+            mcts.play_best_move(game, 100000);
             continue;
         } 
-        // if (game.turn == X) {
-        //     mcts.play_best_move(game, 10000);
-        //     continue;
-        // }
+        if (game.turn == O) {
+            mcts.play_best_move(game, 100000);
+            continue;
+        }
 
         int n;
         std::print("{} pick {} 1-9: ", game.turn == X ? 'X' : 'O', game.subgame == 9 ? "subgame" : "cell");
