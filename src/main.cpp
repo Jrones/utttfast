@@ -5,28 +5,30 @@
 #include "mcts.hpp"
 // #include "mcts_squad.hpp"
 
+// #include "hidden/arena.hpp"
+
 int main() {
     Board game;
     Mcts mcts;
-    MctsSolver mcts2;
-    Rng rng;
+    Mcts mcts2;
+
     while (!game.ended()) {
         game.show_board();
 
-        if (game.turn == O) {
-            mcts2.play_best_move(game, 100000);
+        if (game.turn == X) {
+            mcts2.play_best_move(game, 1000000);
             continue;
         } 
-        if (game.turn == X) {
-            mcts.play_best_move(game, 100000);
-            continue;
-        }
+        // if (game.turn == X) {
+        //     mcts.play_best_move(game, 10000);
+        //     continue;
+        // }
 
-        // int n;
-        // std::print("{} pick {} 1-9: ", game.turn == X ? 'X' : 'O', game.subgame == 9 ? "subgame" : "cell");
-        // if (!(std::cin >> n)) return 0;
+        int n;
+        std::print("{} pick {} 1-9: ", game.turn == X ? 'X' : 'O', game.subgame == 9 ? "subgame" : "cell");
+        if (!(std::cin >> n)) return 0;
 
-        // if (!game.press(n - 1)) std::println("nope");
+        if (!game.press(n - 1)) std::println("nope");
     }
 
     game.show_board();
@@ -35,6 +37,7 @@ int main() {
     } else {
         std::println("Draw.");
     }
+
 
 
 }

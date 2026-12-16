@@ -13,117 +13,12 @@ struct Node {
     int score = 0;
     uint8_t child_count = 0;
     uint8_t move = 0;
+    int8_t proven = 0;
 };
-
 
 struct alignas(64) Mcts {
     Rng rng;
     std::vector<Node> tree;
-    double curiosity = 1.4;
-
-    void expand(int node, Board &board) {
-        Moves moves = board.legal_moves();
-
-        tree[node].first_child = tree.size();
-        tree[node].child_count = moves.count;
-
-        for (int m = 0; m < moves.count; m++) {
-            Node branch;
-            branch.parent = node;
-            branch.move = moves.list[m];
-
-            tree.push_back(branch);
-        }
-
-    }
-
-    void backprop(int node, int result, int mover) {
-        while (node != -1) {
-            tree[node].visits++;
-            tree[node].score += result * mover;
-
-            mover = -mover;
-            node = tree[node].parent;
-        }
-    }
-
-    int pick_child(int node) {
-        int best = -1;
-        double best_value = -1e9;
-
-        for (int i = 0; i < tree[node].child_count; i++) {
-            int index = tree[node].first_child + i;
-            Node &child = tree[index];
-            if (child.visits == 0) return index;
-            double value = double(child.score) / child.visits + curiosity * std::sqrt(std::log(tree[node].visits) / child.visits);;
-            if (value > best_value) {
-                best_value = value;
-                best = index;
-            }
-        }
-
-        return best;
-    }
-
-    int best_move(Board board, int sims = 100000) {
-        search(board, sims);
-
-        int best = tree[0].first_child;
-        for (int i = 0; i < tree[0].child_count; i++) {
-            int index = tree[0].first_child + i;
-            if (tree[index].visits > tree[best].visits) best = index;
-        }
-
-        return tree[best].move;
-    }
-
-    void search(Board board, int sims) {
-        tree.clear();
-        tree.push_back(Node{});
-
-        for (int i = 0; i < sims; i++) {
-            int node = 0;
-            Board copy = board;
-
-            while (tree[node].child_count > 0) {
-                node = pick_child(node);
-                int move = tree[node].move;
-                copy.play(move / 9, move % 9);
-            }
-
-            if (!copy.ended() && tree[node].visits > 0) {
-                expand(node, copy);
-                node = pick_child(node);
-                int move = tree[node].move;
-                copy.play(move / 9, move % 9);
-            }
-
-            int8_t result = playout_random(copy, rng, 1);
-            int8_t mover = copy.turn == O ? 1 : -1;
-            backprop(node, result, mover);
-        }
-    }
-
-    void play_best_move(Board &game, int sims = 100000) {
-        int move = best_move(game, sims);
-        game.play(move / 9, move % 9);
-    }
-    
-};
-
-struct NodeSolver {
-    int parent = -1;
-    int first_child = -1;
-    int visits = 0;
-    int score = 0;
-    uint8_t child_count = 0;
-    uint8_t move = 0;
-    int8_t proven = 0;
-};
-
-struct alignas(64) MctsSolver {
-    Rng rng;
-    std::vector<NodeSolver> tree;
     Board last_board;
     double curiosity = 1.0;
 
@@ -148,6 +43,27 @@ struct alignas(64) MctsSolver {
         return -1;
     }
 
+    void keep_only(int new_root) {
+        std::vector<Node> kept;
+        kept.push_back(tree[new_root]);
+        kept[0].parent = -1;
+
+        for (int i = 0; i < (int)kept.size(); i++) {
+            if (kept[i].child_count == 0) continue;
+
+            int old_first = kept[i].first_child;
+            kept[i].first_child = kept.size();
+
+            for (int c = 0; c < kept[i].child_count; c++) {
+                Node child = tree[old_first + c];
+                child.parent = i;
+                kept.push_back(child);
+            }
+        }
+
+        tree = std::move(kept);
+    }
+
     void expand(int node, Board &board) {
         Moves moves = board.legal_moves();
 
@@ -155,7 +71,7 @@ struct alignas(64) MctsSolver {
         tree[node].child_count = moves.count;
 
         for (int m = 0; m < moves.count; m++) {
-            NodeSolver branch;
+            Node branch;
             branch.parent = node;
             branch.move = moves.list[m];
 
@@ -201,7 +117,7 @@ struct alignas(64) MctsSolver {
 
         for (int i = 0; i < tree[node].child_count; i++) {
             int index = tree[node].first_child + i;
-            NodeSolver &child = tree[index];
+            Node &child = tree[index];
             if (child.proven == -1) continue;
             if (child.visits == 0) return index;
             double value = double(child.score) / child.visits + curiosity * std::sqrt(std::log(tree[node].visits) / child.visits);;
@@ -216,14 +132,18 @@ struct alignas(64) MctsSolver {
 
     void search(Board board, int sims) {
         int found = find_root(board);
-        if (found != -1) std::println("reusable: {} sims", tree[found].visits);
 
-        tree.clear();
-        tree.push_back(NodeSolver{});
-
+        if (found != -1) {
+            keep_only(found);
+        } else {
+            tree.clear();
+            tree.push_back(Node{});
+        }
         last_board = board;
 
         for (int i = 0; i < sims; i++) {
+            if (tree[0].proven != 0) break;
+
             int node = 0;
             Board copy = board;
 
@@ -246,7 +166,6 @@ struct alignas(64) MctsSolver {
             int8_t mover = copy.turn == O ? 1 : -1;
             backprop(node, result, mover);
 
-            if (tree[0].proven != 0) break;
         }
     }
 
@@ -256,7 +175,7 @@ struct alignas(64) MctsSolver {
         int best = -1;
         for (int i = 0; i < tree[0].child_count; i++) {
             int index = tree[0].first_child + i;
-            NodeSolver &child = tree[index];
+            Node &child = tree[index];
 
             if (child.proven == 1) return child.move;
 
