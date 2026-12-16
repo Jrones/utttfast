@@ -30,8 +30,7 @@ int8_t playout_random(Board game, int8_t me = 1) {
     return game.state() * me;
 }
 
-const int max_sim_moves = 1000000;
-void best_random_move(Board &master_game) {
+void best_random_move(Board &master_game, const int max_sim_moves = 100000) {
     Moves moves = master_game.legal_moves();
 
     int best = moves.list[0];
