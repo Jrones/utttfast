@@ -124,7 +124,29 @@ struct NodeSolver {
 struct alignas(64) MctsSolver {
     Rng rng;
     std::vector<NodeSolver> tree;
-    double curiosity = 1.4;
+    Board last_board;
+    double curiosity = 1.0;
+
+    int find_root(const Board &board) {
+        if (tree.empty()) return -1;
+        if (board == last_board) return 0;
+
+        for (int i = 0; i < tree[0].child_count; i++) {
+            int child = tree[0].first_child + i;
+            Board after_one = last_board;
+            after_one.play(tree[child].move / 9, tree[child].move % 9);
+            if (after_one == board) return child;
+
+            for (int j = 0; j < tree[child].child_count; j++) {
+                int grandchild = tree[child].first_child + j;
+                Board after_two = after_one;
+                after_two.play(tree[grandchild].move / 9, tree[grandchild].move % 9);
+                if (after_two == board) return grandchild;
+            }
+        }
+
+        return -1;
+    }
 
     void expand(int node, Board &board) {
         Moves moves = board.legal_moves();
@@ -193,8 +215,13 @@ struct alignas(64) MctsSolver {
     }
 
     void search(Board board, int sims) {
+        int found = find_root(board);
+        if (found != -1) std::println("reusable: {} sims", tree[found].visits);
+
         tree.clear();
         tree.push_back(NodeSolver{});
+
+        last_board = board;
 
         for (int i = 0; i < sims; i++) {
             int node = 0;

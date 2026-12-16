@@ -55,6 +55,10 @@ struct Board {
     uint8_t subgame = 9;
     uint8_t turn = X;
 
+    bool operator==(const Board &other) const = default;
+
+    
+
     void show_board() {
         constexpr int PAD = 1;
         constexpr int STRIDE = 3 + 2 * PAD + 1;
