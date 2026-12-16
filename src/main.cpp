@@ -2,25 +2,34 @@
 #include <print>
 #include "uttt.hpp"
 #include "bot.hpp"
+#include "mcts.hpp"
 
 int main() {
     Board game;
+    Mcts mcts;
+    Rng rng;
     while (!game.ended()) {
         game.show_board();
 
         if (game.turn == O) {
-            best_random_move(game, 500000);
+            play_best_random_move(game, rng, 200000);
             continue;
-        } else if (game.turn == X) {
-            best_random_move(game, 100000);
+        } 
+        if (game.turn == X) {
+            mcts.play_best_move(game, 100000);
             continue;
         }
         
-        // int n;
-        // std::print("X pick {} 1-9: ", game.subgame == 9 ? "subgame" : "cell");
-        // if (!(std::cin >> n)) return 0;
+        // else if (game.turn == X) {
+        //     play_best_random_move(game, rng, 100000);
+        //     continue;
+        // }
 
-        // if (!game.press(n - 1)) std::println("nope");
+        int n;
+        std::print("X pick {} 1-9: ", game.subgame == 9 ? "subgame" : "cell");
+        if (!(std::cin >> n)) return 0;
+
+        if (!game.press(n - 1)) std::println("nope");
     }
 
     game.show_board();

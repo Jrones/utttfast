@@ -20,5 +20,3 @@ struct Rng {
         return (uint64_t(next()) * n) >> 32;
     }
 };
-
-inline Rng rng;

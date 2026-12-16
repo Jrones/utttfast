@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <bit>
+#include <array>
 
 struct Moves {
     uint8_t list[81];
@@ -28,10 +29,22 @@ constexpr uint16_t WINS[8] = {
     0b100010001, 0b001010100
 };
 
-constexpr bool is_win(uint16_t mask) {
+
+constexpr bool check_win(uint16_t mask) {
     for (uint16_t w : WINS)
         if ((mask & w) == w) return true;
     return false;
+}
+
+constexpr auto WIN_TABLE = [] {
+    std::array<bool, 512> table{};
+    for (int mask = 0; mask < 512; mask++)
+        table[mask] = check_win(mask);
+    return table;
+}();
+
+constexpr bool is_win(uint16_t mask) {
+    return WIN_TABLE[mask];
 }
 
 constexpr int O = 0;
