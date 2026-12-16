@@ -8,24 +8,25 @@
 int main() {
     Board game;
     Mcts mcts;
+    MctsSolver mcts2;
     Rng rng;
     while (!game.ended()) {
         game.show_board();
 
-        // if (game.turn == O) {
-        //     mcts.play_best_move(game, 100000);
-        //     continue;
-        // } 
+        if (game.turn == O) {
+            mcts2.play_best_move(game, 100000);
+            continue;
+        } 
         if (game.turn == X) {
-            mcts.play_best_move(game, 500000);
+            mcts.play_best_move(game, 100000);
             continue;
         }
 
-        int n;
-        std::print("{} pick {} 1-9: ", game.turn == X ? 'X' : 'O', game.subgame == 9 ? "subgame" : "cell");
-        if (!(std::cin >> n)) return 0;
+        // int n;
+        // std::print("{} pick {} 1-9: ", game.turn == X ? 'X' : 'O', game.subgame == 9 ? "subgame" : "cell");
+        // if (!(std::cin >> n)) return 0;
 
-        if (!game.press(n - 1)) std::println("nope");
+        // if (!game.press(n - 1)) std::println("nope");
     }
 
     game.show_board();
