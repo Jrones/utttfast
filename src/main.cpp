@@ -1,26 +1,28 @@
-#include <iostream>
 #include <print>
 #include "uttt.hpp"
-#include "bot.hpp"
-#include "mcts.hpp"
 // #include "mcts_squad.hpp"
 
 // #include "hidden/arena.hpp"
+#include <chrono>
+#include "mcts_shared.hpp"
+#include "mcts.hpp"
+#include <iostream>
 
 int main() {
     Board game;
-    Mcts mcts;
-    Mcts mcts2;
+
+    MctsShared monster(8);
+    Mcts bully;
 
     while (!game.ended()) {
         game.show_board();
 
         if (game.turn == X) {
-            mcts.play_best_move(game, 100000);
+            monster.play_best_move(game, 20000000);
             continue;
         } 
         if (game.turn == O) {
-            mcts.play_best_move(game, 100000);
+            bully.play_best_move(game, 1000000);
             continue;
         }
 

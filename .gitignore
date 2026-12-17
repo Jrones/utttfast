@@ -1,2 +1,5 @@
 /.vscode
 /bin
+.venv/
+training/data/
+__pycache__/
