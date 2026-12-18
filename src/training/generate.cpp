@@ -1,4 +1,4 @@
-// generate [hours] [sims] [threads] [max GB]
+//generate [hours] [sims] [threads] [max GB] [net] [curiosity]
 
 #include <atomic>
 #include <chrono>
@@ -6,12 +6,13 @@
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <format>
 #include <mutex>
 #include <print>
 #include <string>
 #include <thread>
 #include <vector>
-#include "../mcts_shared.hpp"
+#include "../mcts_net.hpp"
 #include "../rng.hpp"
 #include "../uttt.hpp"
 #include "sample.hpp"
@@ -19,6 +20,7 @@
 constexpr int MIN_RANDOM_MOVES = 2;
 constexpr int MAX_RANDOM_MOVES = 34;
 
+//lobotomy opening
 Board random_opening(Rng &rng) {
     while (true) {
         Board board;
@@ -33,14 +35,14 @@ Board random_opening(Rng &rng) {
     }
 }
 
-Sample make_sample(const Board &board, MctsShared &bot, int chosen_move) {
+Sample make_sample(const Board &board, MctsNet &bot, int chosen_move) {
     Sample sample = {};
     for (int p = 0; p < 2; p++)
         for (int i = 0; i < 10; i++) sample.game[p][i] = board.game[p][i];
     sample.subgame = board.subgame;
     sample.turn = board.turn;
 
-    const NodeShared &root = bot.nodes[0];
+    const NodeNet &root = bot.nodes[0];
     sample.proven = -root.proven;
     sample.score = sample.proven ? sample.proven : -float(root.score()) / root.visits();
 
@@ -52,7 +54,7 @@ Sample make_sample(const Board &board, MctsShared &bot, int chosen_move) {
     int64_t total = 0;
     for (int i = 0; i < root.child_count; i++) total += bot.nodes[root.first_child + i].visits();
     for (int i = 0; i < root.child_count; i++) {
-        const NodeShared &child = bot.nodes[root.first_child + i];
+        const NodeNet &child = bot.nodes[root.first_child + i];
         sample.visits[child.move] = child.visits() * int64_t(65535) / total;
     }
     return sample;
@@ -60,22 +62,28 @@ Sample make_sample(const Board &board, MctsShared &bot, int chosen_move) {
 
 int main(int argc, char **argv) {
     double hours = argc > 1 ? std::atof(argv[1]) : 8;
-    int sims     = argc > 2 ? std::atoi(argv[2]) : 50000;
+    int sims     = argc > 2 ? std::atoi(argv[2]) : 20000;
     int threads  = argc > 3 ? std::atoi(argv[3]) : std::thread::hardware_concurrency();
     double max_gb = argc > 4 ? std::atof(argv[4]) : 10;
 
-    if (hours <= 0 || sims < 1000 || threads < 1 || max_gb <= 0) {
-        std::println("usage: generate [hours] [sims, at least 1000] [threads] [max GB]");
+    std::string name = argc > 5 ? argv[5] : "net_512_32";
+    double curiosity = argc > 6 ? std::atof(argv[6]) : 0.4;
+
+    if (hours <= 0 || sims < 1000 || threads < 1 || max_gb <= 0 || curiosity <= 0) {
+        std::println("no, generate [hours] [sims, <1000] [threads] [max GB] [net] [curiosity]");
         return 1;
     }
 
+    const Net net = load_net(("training/nets/" + name + ".bin").c_str());
+
     std::filesystem::create_directories("training/data");
-    std::string path = std::format("training/data/games_{}.bin", (long long)std::time(nullptr));
+    std::string path = std::format("training/data/net_games_{}.bin", (long long)std::time(nullptr));
     FILE *file = std::fopen(path.c_str(), "wb");
     if (!file) {
-        std::println("cant write to {}", path);
+        std::println("can't write to {}", path);
         return 1;
     }
+    std::println("{}, curiosity {}", name, curiosity);
     std::println("{} hours or {} GB, {} sims per move, {} threads -> {}", hours, max_gb, sims, threads, path);
 
     auto start = std::chrono::steady_clock::now();
@@ -90,7 +98,8 @@ int main(int argc, char **argv) {
     std::atomic<bool> stop = false;
 
     auto worker = [&] {
-        MctsShared bot(1, 32'000'000); //32mb
+        MctsNet bot(net, 1, 64'000'000); //now 64mb
+        bot.curiosity = curiosity;
         Rng rng;
         std::vector<Sample> samples;
 
@@ -104,24 +113,24 @@ int main(int argc, char **argv) {
                 board.play(move / 9, move % 9);
             }
 
+            // ball
             int winner = board.state();
             int game_solved = 0;
             for (Sample &sample : samples) {
                 sample.result = sample.turn == X ? winner : -winner;
                 game_solved += sample.proven != 0;
             }
-
+            
             std::lock_guard guard(lock);
             if (failed) return;
-            if (std::fwrite(samples.data(), sizeof(Sample), samples.size(), file) != samples.size()
-                || std::fflush(file) != 0) {
-                std::println("writing failed, is the disk full?");
+            if (std::fwrite(samples.data(), sizeof(Sample), samples.size(), file) != samples.size() || std::fflush(file) != 0) {
+                std::println("writing failed, is the disk full? (probably not since i got a new 2tb ssd :sunglasses:)");
                 failed = true;
                 stop = true;
                 return;
             }
 
-            games++;
+            games++; //or bacon
             positions += samples.size();
             solved += game_solved;
             if (positions * sizeof(Sample) >= max_gb * 1e9) stop = true;
@@ -137,6 +146,8 @@ int main(int argc, char **argv) {
             }
         }
     };
+
+    //   
 
     {
         std::vector<std::jthread> pool;
