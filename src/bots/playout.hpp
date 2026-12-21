@@ -3,8 +3,8 @@
 #include <bit>
 #include <cstdint>
 #include <immintrin.h>
-#include "uttt.hpp"
-#include "rng.hpp"
+#include "core/uttt.hpp"
+#include "core/rng.hpp"
 
 inline int nth_bit(uint32_t mask, int n) {
     return std::countr_zero(_pdep_u32(1u << n, mask)); //wtf

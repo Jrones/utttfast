@@ -2,8 +2,6 @@
 
 #include <cstdint>
 
-// one flashcard: a position, and how good it was
-// everything is seen from the player whose turn it is
 struct Sample {
     uint16_t game[2][10];   // same layout as Board
     uint8_t  subgame;       // 0-8 = forced, 9 = free move

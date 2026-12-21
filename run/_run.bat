@@ -1,11 +1,5 @@
 @echo off
-cd /d "%~dp0"
-if not exist bin\uttt.exe (
-    echo No uttt.exe yet, run .\build first
-    exit /b 1
-)
-
-bin\uttt.exe %*
+%*
 set code=%errorlevel%
 if %code%==0 exit /b 0
 

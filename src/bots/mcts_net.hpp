@@ -6,8 +6,8 @@
 #include <cstdint>
 #include <thread>
 #include <vector>
-#include "net.hpp"
-#include "uttt.hpp"
+#include "bots/net.hpp"
+#include "core/uttt.hpp"
 
 struct NodeNet {
     static constexpr uint8_t LEAF = 0, EXPANDING = 1, READY = 2;
@@ -19,6 +19,7 @@ struct NodeNet {
     uint8_t move = 0;
     std::atomic<int8_t> proven = 0;
     std::atomic<uint8_t> state = LEAF;
+    float share = 0;
 
     static constexpr int SCALE = 512;
     static constexpr int SCORE_BITS = 37;
@@ -45,22 +46,26 @@ struct NodeNet {
         move = other.move;
         proven = other.proven.load();
         state = other.state.load();
+        share = other.share;
     }
 };
 
 struct MctsNet {
-    static constexpr int EXPAND_AFTER = 1; 
+    static constexpr int EXPAND_AFTER = 1;
 
     const Net* net;
     std::vector<NodeNet> nodes;
     std::atomic<int> used = 0;
     std::atomic<bool> full = false;
     Board last_board;
-    double curiosity = 0.15; //0.3 0.15
+    double curiosity = 0.6;
+    double move_curiosity = 0.5;
+    double pessimism = 0.1;
     int threads;
+    bool grows = false;
+    std::atomic<bool> stop = false;
 
-    MctsNet(const Net& net, int threads, size_t max_bytes = 800'000'000)
-        : net(&net), nodes(max_bytes / sizeof(NodeNet)), threads(threads) {}
+    MctsNet(const Net& net, int threads, size_t max_bytes = 800'000'000) : net(&net), nodes(max_bytes / sizeof(NodeNet)), threads(threads) {}
 
     void reset() {
         NodeNet root;
@@ -83,10 +88,14 @@ struct MctsNet {
             return;
         }
 
+        float shares[81];
+        if (net -> has_moves) suggest(*net, board, moves, shares);
+
         for (int i = 0; i < moves.count; i++) {
             NodeNet child;
             child.parent = node;
             child.move = moves.list[i];
+            if (net->has_moves) child.share = shares[i];
             nodes[first + i].copy_from(child);
         }
 
@@ -95,7 +104,35 @@ struct MctsNet {
         nodes[node].state = NodeNet::READY;
     }
 
+    int pick_suggested(int node) {
+        uint64_t stats = nodes[node].load();
+        int visits = std::max(1, NodeNet::visits_of(stats));
+        double average = -NodeNet::score_of(stats) / visits;
+        double bonus = move_curiosity * std::sqrt(double(visits));
+
+        int best = -1;
+        double best_value = -1e9;
+        for (int i = 0; i < nodes[node].child_count; i++) {
+            int index = nodes[node].first_child + i;
+            NodeNet &child = nodes[index];
+            if (child.proven == -1) continue;
+
+            uint64_t child_stats = child.load();
+            int child_visits = NodeNet::visits_of(child_stats);
+            double score = child_visits ? NodeNet::score_of(child_stats) / child_visits : average - pessimism;
+
+            double value = score + bonus * child.share / (1 + child_visits);
+            if (value > best_value) {
+                best_value = value;
+                best = index;
+            }
+        }
+        return best;
+    }
+
     int pick_child(int node) {
+        if (net->has_moves) return pick_suggested(node);
+
         int best = -1;
         double best_value = -1e9;
         double log_visits = std::log(std::max(1, nodes[node].visits()));
@@ -109,8 +146,7 @@ struct MctsNet {
             int visits = NodeNet::visits_of(stats);
             if (visits == 0) return index;
 
-            double value = NodeNet::score_of(stats) / visits
-                         + curiosity * std::sqrt(log_visits / visits);
+            double value = NodeNet::score_of(stats) / visits + curiosity * std::sqrt(log_visits / visits);
             if (value > best_value) {
                 best_value = value;
                 best = index;
@@ -154,7 +190,7 @@ struct MctsNet {
 
     void worker(const Board &board, int sims) {
         for (int i = 0; i < sims; i++) {
-            if (nodes[0].proven != 0) return;
+            if (nodes[0].proven != 0 || stop) return;
 
             int node = 0;
             Board copy = board;
@@ -175,7 +211,6 @@ struct MctsNet {
                 copy.play(nodes[node].move / 9, nodes[node].move % 9);
             }
 
-            //fliop for them 
             float value;
             if (copy.won_big_game()) {
                 nodes[node].proven = 1;
@@ -216,7 +251,7 @@ struct MctsNet {
         for (size_t i = 0; i < order.size(); i++) {
             const NodeNet &old = nodes[order[i]];
             first.push_back(old.child_count ? (int)order.size() : -1);
-            for (int c = 0; c < old.child_count; c++) {
+            for (int c = 0; c < old.child_count; c++) { //this language
                 order.push_back(old.first_child + c);
                 parent.push_back(i);
             }
@@ -236,11 +271,31 @@ struct MctsNet {
         full = false;
     }
 
+    void set_room(size_t room) {
+        std::vector<NodeNet> fresh(room);
+        for (int i = 0; i < used; i++) {
+            fresh[i].copy_from(nodes[i]);
+        }
+        nodes.swap(fresh);
+    }
+
+    size_t bytes() const { return nodes.size() * sizeof(NodeNet); }
+
+    void forget() {
+        used = 0;
+        std::vector<NodeNet>().swap(nodes);
+    }
+
     void search(const Board &board, int sims) {
+        if (nodes.empty()) set_room(1);
         int found = find_root(board);
         if (found == -1) reset();
         else if (found != 0) keep_only(found);
         last_board = board;
+
+        if (grows) set_room(std::max<size_t>(used, std::min<size_t>(used + size_t(sims) * 6 + 2000, 80'000'000)));
+
+        if (threads == 1) return worker(board, sims);
 
         std::vector<std::jthread> pool;
         for (int i = 0; i < threads; i++) {
@@ -248,21 +303,22 @@ struct MctsNet {
         }
     }
 
-    int best_move(const Board &board, int sims) {
-        search(board, sims);
-
+    int best_move_so_far() {
         int best = -1;
         for (int i = 0; i < nodes[0].child_count; i++) {
             int index = nodes[0].first_child + i;
             NodeNet &child = nodes[index];
             if (child.proven == 1) return child.move;
 
-            bool better = best == -1
-                || (child.proven == 0 && nodes[best].proven == -1)
-                || (child.proven == nodes[best].proven && child.visits() > nodes[best].visits());
+            bool better = best == -1 || (child.proven == 0 && nodes[best].proven == -1) || (child.proven == nodes[best].proven && child.visits() > nodes[best].visits());
             if (better) best = index;
         }
-        return nodes[best].move;
+        return best == -1 ? -1 : nodes[best].move;
+    }
+
+    int best_move(const Board &board, int sims) {
+        search(board, sims);
+        return best_move_so_far();
     }
 
     void play_best_move(Board &game, int sims) {
@@ -270,3 +326,6 @@ struct MctsNet {
         game.play(move / 9, move % 9);
     }
 };
+
+
+

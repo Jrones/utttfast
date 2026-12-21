@@ -6,9 +6,9 @@
 #include <cstdint>
 #include <thread>
 #include <vector>
-#include "playout.hpp"
-#include "rng.hpp"
-#include "uttt.hpp"
+#include "bots/playout.hpp"
+#include "core/rng.hpp"
+#include "core/uttt.hpp"
 
 struct NodeShared {
     static constexpr uint8_t LEAF = 0, EXPANDING = 1, READY = 2;
@@ -22,11 +22,11 @@ struct NodeShared {
     std::atomic<uint8_t> state = LEAF;
 
     static int visits_of(int64_t s) { return int(s >> 32); }
-    static int score_of(int64_t s)  { return int(int64_t(uint32_t(s)) - 0x80000000LL); }
+    static int score_of(int64_t s) { return int(int64_t(uint32_t(s)) - 0x80000000LL); }
     static int64_t pack(int visits, int score) { return (int64_t(visits) << 32) + score; }
 
     int visits() const { return visits_of(load()); }
-    int score()  const { return score_of(load()); }
+    int score() const { return score_of(load()); }
     int64_t load() const { return stats.load(std::memory_order_relaxed) + 0x80000000LL; }
     int64_t add(int visits, int score) {
         return stats.fetch_add(pack(visits, score), std::memory_order_relaxed) + 0x80000000LL;
@@ -54,8 +54,7 @@ struct MctsShared {
     double curiosity = 1.0;
     int threads;
 
-    explicit MctsShared(int threads, size_t max_bytes = 800'000'000)
-        : nodes(max_bytes / sizeof(NodeShared)), threads(threads) {}
+    explicit MctsShared(int threads, size_t max_bytes = 800'000'000) : nodes(max_bytes / sizeof(NodeShared)), threads(threads) {}
 
     void reset() {
         NodeShared root;
@@ -104,8 +103,7 @@ struct MctsShared {
             int visits = NodeShared::visits_of(stats);
             if (visits == 0) return index;
 
-            double value = double(NodeShared::score_of(stats)) / visits
-                         + curiosity * std::sqrt(log_visits / visits);
+            double value = double(NodeShared::score_of(stats)) / visits + curiosity * std::sqrt(log_visits / visits);
             if (value > best_value) {
                 best_value = value;
                 best = index;
@@ -248,9 +246,7 @@ struct MctsShared {
             NodeShared &child = nodes[index];
             if (child.proven == 1) return child.move;
 
-            bool better = best == -1
-                || (child.proven == 0 && nodes[best].proven == -1)
-                || (child.proven == nodes[best].proven && child.visits() > nodes[best].visits());
+            bool better = best == -1 || (child.proven == 0 && nodes[best].proven == -1) || (child.proven == nodes[best].proven && child.visits() > nodes[best].visits());
             if (better) best = index;
         }
         return nodes[best].move;
@@ -260,4 +256,12 @@ struct MctsShared {
         int move = best_move(game, sims);
         game.play(move / 9, move % 9);
     }
+
+
+
+
+
+
+
+    
 };
