@@ -30,11 +30,41 @@ class _Thoughts(Structure):
     _fields_ = [("best", c_int32), ("eval", c_float), ("solved", c_int32), ("share", c_float * 81), ("score", c_float * 81), ("proven", c_int32 * 81)]
 
 
-def _load():
-    root = Path(__file__).resolve().parents[2] # 
-    file = root / "bin" / ("ut3_bot.dll" if os.name == "nt" else "ut3_bot.so")
+def _cpu_level():
+    forced = os.environ.get("UT3_CPU")
+    if forced in ("avx512", "avx2"):
+        return forced
+    try:
+        if os.name == "nt":
+            has = ctypes.windll.kernel32.IsProcessorFeaturePresent
+            avx512, avx2 = has(41), has(40)
+        else:
+            with open("/proc/cpuinfo") as cpuinfo:
+                flags = set(next(line for line in cpuinfo if line.startswith("flags")).split())
+            avx512 = {"avx512f", "avx512bw", "avx512dq", "avx512vl"} <= flags
+            avx2 = {"avx2", "fma", "bmi2"} <= flags
+    except Exception:
+        return "avx2"
+    if avx512:
+        return "avx512"
+    if avx2:
+        return "avx2"
+    raise UT3Error("this CPU doesn't have AVX2, the bot needs at least that")
+
+
+def _library_file():
+    here = Path(__file__).resolve().parent
+    ending = ".dll" if os.name == "nt" else ".so"
+    if (here / f"ut3_bot_avx2{ending}").exists():
+        return here / f"ut3_bot_{_cpu_level()}{ending}"
+    file = here.parents[1] / "bin" / f"ut3_bot{ending}"
     if not file.exists():
         raise FileNotFoundError(f"{file} is missing, build it first: run/build_python.bat (or .sh)")
+    return file
+
+
+def _load():
+    file = _library_file()
     lib = ctypes.CDLL(str(file))
 
     def declare(name, returns, *takes):
@@ -56,6 +86,10 @@ def _load():
     return lib
 
 
+class UT3Error(Exception):
+    """illegal move, net not found, bot still thinking..."""
+
+
 _lib = _load()
 atexit.register(_lib.ut3_close)
 
@@ -65,10 +99,6 @@ def _check(ok):
         
         raise UT3Error(_lib.ut3_error().decode(errors="replace"))
 
-
-
-class UT3Error(Exception):
-    """illegal move, net not found, bot still thinking..."""
 
 
 class MoveInfo(NamedTuple):

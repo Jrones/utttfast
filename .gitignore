@@ -5,3 +5,4 @@ data/
 src/training/train.py
 run/train.bat
 __pycache__/
+/dist

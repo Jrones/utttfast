@@ -1,6 +1,6 @@
-CXX      ?= g++
-ARCH     ?= native
-CXXFLAGS := -std=c++23 -O3 -march=$(ARCH) -Wall -Wextra -Isrc -MMD -MP
+CXX  ?= g++
+ARCH ?= native
+CXXFLAGS = -std=c++23 -O3 -march=$(ARCH) -Wall -Wextra -Isrc -MMD -MP
 
 ifeq ($(OS),Windows_NT)
     EXE  := .exe
@@ -16,6 +16,7 @@ endif
 
 PROGRAMS := bin/play$(EXE) bin/match_nets$(EXE) bin/match_old$(EXE) bin/test_net$(EXE) bin/generate$(EXE)
 PYTHON   := bin/ut3_bot$(LIB)
+PACKAGE  := dist/ut3
 
 all: $(PROGRAMS) $(PYTHON)
 
@@ -33,13 +34,33 @@ $(PYTHON): src/python/ut3_c.cpp Makefile | bin
 	@echo building $@
 	@$(CXX) $(CXXFLAGS) $(SHARED) $(filter %.cpp,$^) -o $@ $(LIBS)
 
+$(PACKAGE)/ut3/ut3_bot_avx512$(LIB): ARCH := x86-64-v4
+$(PACKAGE)/ut3/ut3_bot_avx2$(LIB):   ARCH := x86-64-v3
+
+$(PACKAGE)/ut3/ut3_bot_%$(LIB): src/python/ut3_c.cpp Makefile | bin
+	@mkdir -p $(dir $@)
+	@echo building $@
+	@$(CXX) $(CXXFLAGS) -MF bin/package_$*.d $(SHARED) $(filter %.cpp,$^) -o $@ $(LIBS)
+
+$(PACKAGE)/ut3/__init__.py: src/python/ut3.py
+	@mkdir -p $(dir $@)
+	@cp $< $@
+
+$(PACKAGE)/pyproject.toml: src/python/pyproject.toml
+	@mkdir -p $(dir $@)
+	@cp $< $@
+
+package: $(PACKAGE)/ut3/ut3_bot_avx512$(LIB) $(PACKAGE)/ut3/ut3_bot_avx2$(LIB) $(PACKAGE)/ut3/__init__.py $(PACKAGE)/pyproject.toml
+	@echo package is ready in $(PACKAGE)
+
 bin:
 	@mkdir -p bin
 
 clean:
 	@rm -f bin/*$(EXE) bin/*$(LIB) bin/*.d
+	@rm -rf dist
 
-.PHONY: all clean
+.PHONY: all clean package
 
 -include $(wildcard bin/*.d)
 

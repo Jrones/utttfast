@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ut3"
+version = "0.1.0"
+description = "Ultimate tic-tac-toe with the net bot built in"
+requires-python = ">=3.10"
+
+[tool.setuptools]
+packages = ["ut3"]
+
+[tool.setuptools.package-data]
+ut3 = ["*.dll", "*.so"]
