@@ -14,7 +14,7 @@ else
     SHARED := -shared -fPIC
 endif
 
-PROGRAMS := bin/play$(EXE) bin/match_nets$(EXE) bin/match_old$(EXE) bin/test_net$(EXE) bin/generate$(EXE)
+PROGRAMS := bin/play$(EXE) bin/match_nets$(EXE) bin/match_old$(EXE) bin/test_net$(EXE) bin/generate$(EXE) bin/bench$(EXE)
 PYTHON   := bin/ut3_bot$(LIB)
 PACKAGE  := dist/ut3
 
@@ -25,6 +25,8 @@ bin/match_nets$(EXE): src/tools/match_nets.cpp
 bin/match_old$(EXE):  src/tools/match_old.cpp
 bin/test_net$(EXE):   src/tools/test_net.cpp
 bin/generate$(EXE):   src/training/generate.cpp
+bin/bench$(EXE):      src/tools/bench.cpp
+
 
 $(PROGRAMS): Makefile | bin
 	@echo building $@
