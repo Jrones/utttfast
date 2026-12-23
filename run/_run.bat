@@ -10,6 +10,8 @@ if %code%==-1073741819 (
     echo [CRASH] stack overflow: runaway recursion or huge local array
 ) else if %code%==-1073741676 (
     echo [CRASH] integer divide by zero
+) else if %code%==-1073741510 (
+    echo [stopped] with Ctrl+C
 ) else if %code%==-1073740940 (
     echo [CRASH] heap corruption: wrote past allocated memory
 ) else if %code% lss 0 (
