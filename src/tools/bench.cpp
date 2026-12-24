@@ -22,7 +22,7 @@ int main(int argc, char **argv) {
     for (int looks : {10, 100, 1000, 5000, 20000, 100000, 500000}) {
         std::vector<double> times;
         for (int g = 0; g < games; g++) {
-            MctsNet bot(net, 4, sizeof(NodeNet));
+            MctsNet bot(net, 2, sizeof(NodeNet));
             bot.grows = true;
             Board game;
             while (!game.ended()) {

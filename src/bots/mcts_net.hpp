@@ -293,7 +293,16 @@ struct MctsNet {
         else if (found != 0) keep_only(found);
         last_board = board;
 
-        if (grows) set_room(std::max<size_t>(used, std::min<size_t>(used + size_t(sims) * 6 + 2000, 80'000'000)));
+
+        if (grows) {
+            size_t cap = 80'000'000;
+            size_t needed = std::min<size_t>(used + size_t(sims) * 6 + 2000, cap);
+            if (nodes.size() < needed) { 
+                
+                set_room(std::min<size_t>(std::max(needed, nodes.size() * 2), cap)); 
+            }
+
+        }
 
         if (threads == 1) return worker(board, sims);
 
