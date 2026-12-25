@@ -57,6 +57,10 @@ struct MctsNet {
     std::vector<NodeNet> nodes;
     std::atomic<int> used = 0;
     int root = 0;
+    Base base;
+    int thread_looks_value = 500; //may change on different cpus, its the rate of which another thread should be spawned since overhead when making new threads
+
+
     std::atomic<bool> full = false;
     Board last_board;
     double curiosity = 0.6;
@@ -91,7 +95,7 @@ struct MctsNet {
         }
 
         float shares[81];
-        if (net -> has_moves) suggest(*net, board, moves, shares);
+        if (net -> has_moves) suggest(*net, board, moves, shares, &base);
 
         for (int i = 0; i < moves.count; i++) {
             NodeNet child;
@@ -221,7 +225,7 @@ struct MctsNet {
             } else if (copy.draw_big_game()) {
                 value = 0;
             } else {
-                value = -evaluate(*net, copy);
+                value = -evaluate(*net, copy, &base);
             }
             backprop(node, value);
         }
@@ -304,7 +308,9 @@ struct MctsNet {
         int found = find_root(board);
         if (found == -1) reset();
         else if (found != root) move_root(found);
+
         last_board = board;
+        make_base(*net, board, base);
 
         size_t cap = grows ? 80'000'000 : nodes.size();
         size_t needed = std::min<size_t>(size_t(sims) * 6 + 2000, cap);
@@ -315,11 +321,12 @@ struct MctsNet {
             set_room(std::min<size_t>(std::max(used + needed, nodes.size() * 2), cap));
         }
 
-        if (threads == 1) return worker(board, sims);
+        int use = std::clamp(sims / thread_looks_value, 1, threads);
+        if (use == 1) return worker(board, sims);
 
         std::vector<std::jthread> pool;
-        for (int i = 0; i < threads; i++) {
-            pool.emplace_back([&] { worker(board, sims / threads); });
+        for (int i = 0; i < use; i++) {
+            pool.emplace_back([&] { worker(board, sims / use); });
         }
     }
 

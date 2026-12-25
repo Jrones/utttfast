@@ -19,7 +19,7 @@ int main(int argc, char **argv) {
     int games = argc > 2 ? std::atoi(argv[2]) : 3;
     const Net net = load_net(("data/nets/" + name + ".bin").c_str());
 
-    for (int looks : {10, 100, 1000, 5000, 20000, 100000, 500000}) {
+    for (int looks : {10, 100, 1000, 5000, 20000}) {
         std::vector<double> times;
         for (int g = 0; g < games; g++) {
             MctsNet bot(net, 4, sizeof(NodeNet));
