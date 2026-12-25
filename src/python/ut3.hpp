@@ -232,6 +232,7 @@ inline void Office::work_loop() {
         try {
             game->bot.search(game->board, game->looks_now);
             thoughts = game->read_mind();
+            game->bot.keep_only(game->bot.root);
             game->bot.set_room(game->bot.used);
         } catch (const std::bad_alloc &) {
             game->bot.forget();

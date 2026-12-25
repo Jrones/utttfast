@@ -56,6 +56,7 @@ struct MctsNet {
     const Net* net;
     std::vector<NodeNet> nodes;
     std::atomic<int> used = 0;
+    int root = 0;
     std::atomic<bool> full = false;
     Board last_board;
     double curiosity = 0.6;
@@ -70,6 +71,7 @@ struct MctsNet {
     void reset() {
         NodeNet root;
         nodes[0].copy_from(root);
+        this->root = 0;
         used = 1;
         full = false;
     }
@@ -190,9 +192,10 @@ struct MctsNet {
 
     void worker(const Board &board, int sims) {
         for (int i = 0; i < sims; i++) {
-            if (nodes[0].proven != 0 || stop) return;
+            if (nodes[root].proven != 0 || stop) return;
 
-            int node = 0;
+            int node = root;
+
             Board copy = board;
             int before = enter(node);
 
@@ -226,10 +229,10 @@ struct MctsNet {
 
     int find_root(const Board &board) {
         if (used == 0) return -1;
-        if (board == last_board) return 0;
+        if (board == last_board) return root;
 
-        for (int i = 0; i < nodes[0].child_count; i++) {
-            int child = nodes[0].first_child + i;
+        for (int i = 0; i < nodes[root].child_count; i++) {
+            int child = nodes[root].first_child + i;
             Board after_one = last_board;
             after_one.play(nodes[child].move / 9, nodes[child].move % 9);
             if (after_one == board) return child;
@@ -268,6 +271,9 @@ struct MctsNet {
         }
 
         used = (int)kept.size();
+
+        root = 0;
+
         full = false;
     }
 
@@ -277,6 +283,13 @@ struct MctsNet {
             fresh[i].copy_from(nodes[i]);
         }
         nodes.swap(fresh);
+    }
+
+
+    void move_root(int new_root) {
+        nodes[new_root].parent = -1;
+        root = new_root;
+        full = false;
     }
 
     size_t bytes() const { return nodes.size() * sizeof(NodeNet); }
@@ -290,18 +303,16 @@ struct MctsNet {
         if (nodes.empty()) set_room(1);
         int found = find_root(board);
         if (found == -1) reset();
-        else if (found != 0) keep_only(found);
+        else if (found != root) move_root(found);
         last_board = board;
 
-
-        if (grows) {
-            size_t cap = 80'000'000;
-            size_t needed = std::min<size_t>(used + size_t(sims) * 6 + 2000, cap);
-            if (nodes.size() < needed) { 
-                
-                set_room(std::min<size_t>(std::max(needed, nodes.size() * 2), cap)); 
-            }
-
+        size_t cap = grows ? 80'000'000 : nodes.size();
+        size_t needed = std::min<size_t>(size_t(sims) * 6 + 2000, cap);
+        if (used + needed > nodes.size()) { 
+            keep_only(root);
+        }
+        if (grows && used + needed > nodes.size()) {
+            set_room(std::min<size_t>(std::max(used + needed, nodes.size() * 2), cap));
         }
 
         if (threads == 1) return worker(board, sims);
@@ -314,8 +325,9 @@ struct MctsNet {
 
     int best_move_so_far() {
         int best = -1;
-        for (int i = 0; i < nodes[0].child_count; i++) {
-            int index = nodes[0].first_child + i;
+        
+        for (int i = 0; i < nodes[root].child_count; i++) {
+            int index = nodes[root].first_child + i;
             NodeNet &child = nodes[index];
             if (child.proven == 1) return child.move;
 
