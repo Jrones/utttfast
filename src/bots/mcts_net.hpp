@@ -58,7 +58,7 @@ struct MctsNet {
     std::atomic<int> used = 0;
     int root = 0;
     Base base;
-    int thread_looks_value = 500; //may change on different cpus, its the rate of which another thread should be spawned since overhead when making new threads
+    int thread_looks_value = 250; //may change on different cpus, its the rate of which another thread should be spawned since overhead when making new threads
 
 
     std::atomic<bool> full = false;
@@ -110,27 +110,38 @@ struct MctsNet {
         nodes[node].state = NodeNet::READY;
     }
 
+    static constexpr int TABLE = 4096;
+    static inline const std::vector<float> one_over = [] {
+        std::vector<float> table(TABLE + 1, 0.0f);
+        for (int n = 1; n <= TABLE; n++) {
+            table[n] = 1.0f / n;
+        }
+        return table;
+    }();
+    static float inverse(int n) { return n <= TABLE ? one_over[n] : 1.0f / n; }
+
     int pick_suggested(int node) {
         uint64_t stats = nodes[node].load();
         int visits = std::max(1, NodeNet::visits_of(stats));
-        double average = -NodeNet::score_of(stats) / visits;
-        double bonus = move_curiosity * std::sqrt(double(visits));
+        float average = float(-NodeNet::score_of(stats)) * inverse(visits);
+        float bonus = float(move_curiosity) * std::sqrt(float(visits));
+        float unvisited = average - float(pessimism);
 
         int best = -1;
-        double best_value = -1e9;
+        float best_value = -1e9f;
+        int first = nodes[node].first_child;
         for (int i = 0; i < nodes[node].child_count; i++) {
-            int index = nodes[node].first_child + i;
-            NodeNet &child = nodes[index];
+            NodeNet &child = nodes[first + i];
             if (child.proven == -1) continue;
 
             uint64_t child_stats = child.load();
             int child_visits = NodeNet::visits_of(child_stats);
-            double score = child_visits ? NodeNet::score_of(child_stats) / child_visits : average - pessimism;
+            float score = child_visits ? float(NodeNet::score_of(child_stats)) * inverse(child_visits) : unvisited;
 
-            double value = score + bonus * child.share / (1 + child_visits);
+            float value = score + bonus * child.share * inverse(1 + child_visits);
             if (value > best_value) {
                 best_value = value;
-                best = index;
+                best = first + i;
             }
         }
         return best;
@@ -214,6 +225,9 @@ struct MctsNet {
                 if (child == -1) break;
 
                 node = child;
+                if (nodes[node].child_count) {
+                    __builtin_prefetch(&nodes[nodes[node].first_child]);
+                }
                 before = enter(node);
                 copy.play(nodes[node].move / 9, nodes[node].move % 9);
             }

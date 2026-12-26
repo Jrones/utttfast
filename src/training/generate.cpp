@@ -41,7 +41,7 @@ Sample make_sample(const Board &board, MctsNet &bot, int chosen_move) {
     sample.subgame = board.subgame;
     sample.turn = board.turn;
 
-    const NodeNet &root = bot.nodes[0];
+    const NodeNet &root = bot.nodes[bot.root];
     sample.proven = -root.proven;
     sample.score = sample.proven ? sample.proven : -float(root.score()) / root.visits();
 

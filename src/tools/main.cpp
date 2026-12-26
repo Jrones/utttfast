@@ -22,7 +22,7 @@ int main(int argc, char **argv) {
         return 1;
     }
 
-    MctsNet bot(net, 1, sizeof(NodeNet));
+    MctsNet bot(net, 4, sizeof(NodeNet));
     bot.grows = true;
     if (looks < 1) looks = 1;
 
@@ -34,7 +34,7 @@ int main(int argc, char **argv) {
 
         if (game.turn != me) {
             int move = bot.best_move(game, looks);
-            const NodeNet &root = bot.nodes[0];
+            const NodeNet &root = bot.nodes[bot.root];
             double eval = -root.score() / root.visits();
 
             game.play(move / 9, move % 9);

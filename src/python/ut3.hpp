@@ -185,7 +185,7 @@ struct UT3 {
 
     Thoughts read_mind() {
         Thoughts t;
-        const NodeNet &root = bot.nodes[0];
+        const NodeNet &root = bot.nodes[bot.root];
         int side = board.turn == X ? 1 : -1;
 
         t.best = bot.best_move_so_far();
